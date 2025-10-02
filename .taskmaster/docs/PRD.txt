@@ -1,0 +1,269 @@
+# 개요
+
+FluffyChat(Flutter, Matrix 클라이언트)을 포크한 저장소를 **Cursor AI** 중심 개발 방식으로 커스터마이즈하여 사내 메신저(Mobile + Desktop)를 구축한다. 본 문서는 Cursor의 **Task Manager**와 협업하여 바로 실행 가능한 작업 단계를 정의한다.
+
+---
+
+## 목표
+
+* **브랜딩 적용**: 앱명/아이콘/컬러/폰트/다국어(ko-KR) 반영
+* **서버 연동**: 사내 Matrix(Synapse) 또는 평가용 퍼블릭 홈서버 연결(개발/스테이징/운영 분리)
+* **핵심 기능 MVP**: 로그인, 1:1/그룹채팅, 파일전송(기본), 푸시 알림, E2EE 유지
+* **멀티플랫폼 빌드**: iOS/Android/Windows/macOS 패키징 및 자동 업데이트 준비(데스크톱)
+* **CI/CD**: GitHub Actions 기반 빌드 파이프라인(브랜치 전략/버전 태깅 포함)
+* **보안/품질**: 린트/테스트/비밀정보 관리/크래시 리포팅
+
+---
+
+## 범위 & 산출물
+
+* **브랜딩된 앱**(dev/stg/prod flavor): 모바일/데스크톱 빌드 아티팩트
+* **환경설정 체계**: dart-define/.env 혹은 flavors로 홈서버/푸시 키/로깅 레벨 분리
+* **CI/CD 스크립트**: GitHub Actions 워크플로우(yml)
+* **개발 가이드**: 커밋 규칙, PR 템플릿, 코딩 컨벤션(.cursorrules)
+* **테스트 시나리오**: E2EE, 동기화, 알림, 파일전송, 오프라인 큐/재시도
+
+---
+
+## 사전 조건
+
+* FluffyChat 포크 저장소를 본인 Git에 생성(Private 권장)
+* Flutter 3.x, Xcode/Android SDK, Node(optional), GitHub Actions 사용 권한
+* 사내 Matrix 서버(Synapse) 혹은 테스트용 퍼블릭 홈서버 주소
+* FCM/APNs 인증 정보(스테이징/운영 분리)
+
+---
+
+# 프로젝트 운영
+
+## 브랜치 전략
+
+* `main`: 운영 릴리스
+* `develop`: 통합 개발
+* `feature/*`: 기능 단위 작업
+* `release/*`: 릴리스 후보
+* `hotfix/*`: 운영 긴급 수정
+
+## 버전/태깅
+
+* `MAJOR.MINOR.PATCH` (예: 0.1.0), 태그는 `v0.1.0`
+* 릴리스 노트: 기능/버그/보안/마이그레이션 항목 구분
+
+## 커밋 규칙(Conventional Commits)
+
+* `feat:`, `fix:`, `chore:`, `refactor:`, `docs:`, `test:` 등
+
+---
+
+# Cursor AI 설정
+
+## 1) `.cursorrules` 제안 템플릿
+
+```text
+# Project Rules for Cursor
+- Language: Dart(Flutter)
+- Architecture: MVVM-ish + Clean-ish modules (presentation/domain/data)
+- State: Riverpod or Provider 유지(기존 코드 스타일 준수)
+- UI: Material 3, 다크/라이트 테마 모두 지원
+- Lint: flutter_lints 기준 + pedantic 규칙 일부
+- Null-safety 준수, async/await 시 타임아웃/에러 핸들링 필수
+- Logging: release 에선 민감정보 로깅 금지
+- i18n: `l10n/arb` 기반; 기본 ko, en
+- Secrets: dart-define / CI secrets 사용, 코드 내 하드코딩 금지
+- Tests: 핵심 서비스/리포지토리 mock 테스트 작성
+- PR: 스크린샷/화면 녹화 포함, 성능 영향 설명
+```
+
+## 2) `.cursorignore` 제안
+
+```
+build/
+**/.dart_tool/
+**/.gradle/
+**/Pods/
+**/.fleet/
+**/.idea/
+**/.vscode/
+**/.DS_Store
+fastlane/output/
+android/app/release/
+```
+
+## 3) Cursor용 프롬프트 스니펫(예시)
+
+* **리팩터링 요청 템플릿**:
+  "현재 파일의 위젯 트리를 분석해, 재사용 가능한 `atoms/molecules`로 분해하고 스크롤 성능(재빌드 최소화)을 고려해 `const` 최적화와 `ListView.builder`로 변경해줘. 변경점은 diff 형태로 제시."
+* **버그 재현/수정 템플릿**:
+  "아래 이슈 설명과 로그를 바탕으로 재현 스텝을 정리하고, 원인 가설 3가지와 검증 방법, 수정 패치(테스트 포함)를 작성해줘."
+
+---
+
+# 작업 단계(스프린트별)
+
+## Sprint 0 – 환경 세팅 & 리브랜딩 (1~2일)
+
+**Tasks**
+
+1. **패키지/번들 식별자 변경** (Android `applicationId`, iOS/macOS Bundle ID, Windows package)
+2. **앱명/아이콘/스플래시** 교체(모바일+데스크톱). Flutter `flutter_launcher_icons`, `flutter_native_splash` 활용
+3. **테마/폰트**: 기업 팔레트/한글 폰트 적용(Material 3 ColorScheme)
+4. **l10n** 초기화: `ko`,`en` ARB 준비 및 주요 화면 번역 키 추출
+5. **린트/포매터**: `analysis_options.yaml` 정립
+
+**Acceptance**
+
+* dev 빌드에서 새 앱명/아이콘 노출
+* 다크/라이트 전환 정상
+* 한글 UI 표시 및 폰트 이슈 없음
+
+## Sprint 1 – 서버/환경 구성 (2~3일)
+
+**Tasks**
+
+1. **환경 분리**: `--dart-define` 또는 `flavors(dev, stg, prod)`로 홈서버 URL/푸시 키 분리
+2. **Matrix 홈서버 연결 지점** 파악 및 구성 주입(런타임 스위칭 토글 포함)
+3. **E2EE 유지 확인**: 키 스토리지(키체인/Keystore) 권한/저장 경로 체크
+4. **로그/분석**: Crashlytics/Sentry 중 택1(PII 마스킹)
+
+**Acceptance**
+
+* dev/stg 간 홈서버 전환 가능
+* 신규 계정/로그인/룸 리스트 정상 조회
+
+## Sprint 2 – 푸시 알림 & 파일전송 (3~4일)
+
+**Tasks**
+
+1. **FCM/APNs 연동**: 토큰 등록/구독, 포그라운드/백그라운드 처리
+2. **데스크톱 알림**: Windows/macOS Notification 채널 연결
+3. **파일전송 UX**: 미디어 피커/프리뷰, 전송 중 상태, 실패 재시도
+4. **업로드 경로**: 홈서버/객체스토리지(사내 MinIO/S3) 검토 및 URL 서명 방식 정의
+
+**Acceptance**
+
+* 기기별 알림 수신/탭 딥링크 동작
+* 이미지/파일 전송 및 재시도 정상
+
+## Sprint 3 – 데스크톱 빌드 & 업데이트 (2~3일)
+
+**Tasks**
+
+1. Windows/MSIX, macOS/.app 서명/노터리
+2. **자동 업데이트 전략**: 채널(stable/beta) 및 배포 스크립트 설계(최소 통지/다운로드)
+3. 창 관리/트레이/시작 시 동작 옵션
+
+**Acceptance**
+
+* 서명된 설치물 생성
+* 기본 업데이트 플로우 문서화
+
+## Sprint 4 – 품질/보안 하드닝 (지속)
+
+**Tasks**
+
+1. 민감정보 로깅/스니핑 점검, E2EE 키 백업/복구 UX 검토
+2. 오프라인 큐/백오프/재시도 정책 검증
+3. 성능: 스크롤/메시지 리스트 가상화, 이미지 캐싱
+4. 테스트: 단위/통합/스크린샷 테스트, 골든 테스트 일부
+
+**Acceptance**
+
+* 보안 점검 체크리스트 통과
+* 주요 화면 60fps 근접, 메모리 릭 없음
+
+---
+
+# Cursor Task Manager용 이슈 목록(복사-붙여넣기)
+
+* [Sprint0] 앱 아이콘/스플래시 교체(모바일/데스크톱)
+* [Sprint0] 앱명/번들/패키지 식별자 변경(플랫폼별)
+* [Sprint0] 테마/폰트(Material3, 기업 팔레트) 적용
+* [Sprint0] l10n 구조 생성 및 ko-KR 반영
+* [S1] flavors 또는 dart-define로 홈서버/푸시 키 분리
+* [S1] Matrix 홈서버 URL 주입 포인트 리팩터링(런타임 스위칭 가능)
+* [S1] E2EE 키 스토리지 점검(Keystore/Keychain)
+* [S1] 로깅/크래시리포팅 도입 및 PII 마스킹
+* [S2] FCM/APNs 연동(포그라운드/백그라운드/딥링크)
+* [S2] 데스크톱 Native Notification 연동
+* [S2] 파일전송 UX(피커/프리뷰/전송상태/재시도)
+* [S2] 객체스토리지 업로드 경로/서명 URL 방식 결정
+* [S3] Windows/macOS 서명/노터리/패키징
+* [S3] 자동 업데이트 전략/스크립트 설계
+* [S3] 트레이/시작옵션/윈도우 관리 UX
+* [S4] 보안 점검(로그 금지, 키 백업/복구 정책)
+* [S4] 성능 최적화(리스트 가상화/이미지 캐시)
+* [S4] 테스트 자동화(단위/통합/스크린샷)
+
+---
+
+# 구현 가이드(요약)
+
+## 패키지/앱 식별자 변경
+
+* **Android**: `android/app/build.gradle` → `applicationId`
+* **iOS/macOS**: Xcode Project → Bundle Identifier
+* **Windows**: `windows/runner/Runner.rc`/packaging 설정 확인
+
+## 브랜딩(아이콘/스플래시)
+
+* `flutter_launcher_icons`, `flutter_native_splash` 설정 후 `flutter pub run`
+
+## 환경 분리 (예시)
+
+* `--dart-define=HOMESERVER_URL=https://matrix.dev.company.com`
+* `--dart-define=ENABLE_LOGGING=true` 등
+* 또는 `flavors`: `dev`, `stg`, `prod`
+
+## 보안/비밀정보
+
+* 키/토큰은 코드에 하드코딩 금지 → CI Secrets + dart-define 사용
+* 릴리스 로깅 최소화, 민감정보 마스킹
+
+## 푸시
+
+* FCM: Android/iOS 설정/권한
+* APNs: 인증키/프로비저닝, VoIP 푸시 필요 시 별도 설정
+* 데스크톱: OS Notification API 연동
+
+## 파일전송
+
+* 대용량 업로드: 청크/재시도/진행률 UI, 실패 시 롤백
+* 객체스토리지(S3/MinIO) + 서명 URL 권장
+
+## 테스트
+
+* 단위: 리포지토리/서비스 mock
+* 통합: 홈서버(dev) 연결 E2E 시나리오(로그인→메시지→알림)
+* 스크린샷/골든 테스트로 UI 회귀 방지
+
+---
+
+# CI/CD 개요
+
+* **PR 파이프라인**: 린트/빌드/단위테스트
+* **태그 빌드**: `v*` 태그 시 각 플랫폼 Release 빌드 → 아티팩트 업로드
+* 서명/프로비저닝 정보는 GitHub Secrets로 관리
+
+---
+
+# 위험요인 & 대응
+
+* 홈서버 성능/연결 정책 → 지연/재시도/오프라인 큐 필수
+* 푸시 안정성(제조사별 정책) → 로컬 알림 폴백, 중요 채널 우선순위
+* 데스크톱 업데이트/서명 이슈 → 초기엔 수동 배포 + 점진 자동화
+
+---
+
+# 다음 단계(사용자 액션)
+
+1. Cursor에서 본 문서를 열고 **Task Manager**에 ‘이슈 목록’을 그대로 복사해 생성
+2. `Sprint0` 4개 태스크부터 실행(@ai로 각 태스크 설명/코드 위치 안내 지시)
+3. 홈서버 URL/푸시 정보 공유 → `Sprint1` 진행
+
+---
+
+**부록 A – Cursor 지시문 예시**
+
+* "현재 앱 아이콘 교체를 위해 `flutter_launcher_icons` 설정 파일을 생성하고, iOS/Android/Windows/macOS 모두 적용되도록 플랫폼별 설정 변경 사항을 PR로 만들어줘."
+* "Matrix 홈서버 URL이 코드 상 어디서 주입되는지 검색해 구조를 도표로 그리고, flavors별로 값이 주입되도록 리팩터링 패치를 제안해줘."
+* "메시지 리스트 스크롤 성능을 프로파일링하고 재빌드 최소화를 위한 `const`/`Selector`/`ValueListenableBuilder` 적용 포인트를 diff와 함께 제시해줘."
