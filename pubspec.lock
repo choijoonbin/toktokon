@@ -1115,10 +1115,10 @@ packages:
     description:
       path: "."
       ref: HEAD
-      resolved-ref: "102d04304e1af33c4c71f502f487d5d31f9eaefb"
+      resolved-ref: c628647eb5b7cd0548d91368219ed9c31624bd5c
       url: "https://github.com/famedly/matrix-dart-sdk.git"
     source: git
-    version: "2.0.1"
+    version: "3.0.0"
   meta:
     dependency: transitive
     description:
